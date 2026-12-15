@@ -9,8 +9,6 @@ Upstream: https://github.com/bymsec/victory-rx580
 ## Contents
 
 - [Hardware and stack](#hardware-and-stack)
-- [Dependencies](#dependencies)
-- [Setup](#setup-reproduce-the-playable-linux-setup)
 - [Headline numbers](#headline-numbers-best-config-run-56)
 - [Best config](#best-config)
 - [Methodology](#methodology)
@@ -29,51 +27,6 @@ Upstream: https://github.com/bymsec/victory-rx580
 | Upstream build | Old Wolf v0.3.5 prebuilt, SHA-256 `5233c4a8c659782ac9529ff884d6f624535226896ffd3fac6c6b5b5072ae8c55` |
 | Game binary | SHA-256 `e95020b2fa4a721db3df59fdecf75621730ac559d8835252f6c3b658d5a08993`, 120,181,760 bytes |
 | Patch | `VICTORY_PATCH`: 36/36 sites byte-verified on this binary |
-
-## Dependencies
-
-Everything needed to reproduce the playable Linux setup. None of it is provided by this repo
-(no game files, no binaries):
-
-| Dependency | Why / notes |
-|---|---|
-| Linux x86_64 (tested: CachyOS, kernel `7.3.8-1-cachyos`) | ntsync + GE-Proton tested here; any modern distro with ntsync should behave the same |
-| AMD GPU with working Vulkan (tested: RX 580 8 GB) | D3D12 goes through VKD3D in GE-Proton; best env sets `VKD3D_CONFIG=no_upload_hvv` |
-| Heroic Games Launcher + GE-Proton-latest + umu-run | How the game is actually launched here (see Setup) |
-| ntsync kernel module (`ls -l /dev/ntsync`) | Best sync behavior in this stack; export `WINENTSYNC=1 WINEESYNC=0 WINEFSYNC=0` |
-| Your own Xbox Series S copy of GTA VI | Must contain `game_scarlett_master.exe`. No game files are included or ever will be (upstream rule) |
-| Old Wolf v0.3.5 `victory.exe` + `patch.txt` + `skip.txt` from upstream | https://github.com/bymsec/victory-rx580 - verify `victory.exe` SHA-256 against the Hardware table |
-| RAM: 16 GB + zram swap worked here | Upstream Windows recommendation is 32 GB + SSD pagefile (game commits ~32 GB). Expect heavy commit (~20-23 GB) |
-| Python 3 (standard library only) | Only for `tools/compare-logs.py` |
-| Optional: MangoHud, Goverlay layers | Not in best config: MangoHud disabled here; Goverlay layers are env-gated, preserved and tested individually - see RESULTS.md |
-
-## Setup (reproduce the playable Linux setup)
-
-1. Install Heroic. Add **GE-Proton-latest** as a Proton build and create a Wine prefix for the game.
-2. Place your Series S game folder in the prefix library location. Confirm `game_scarlett_master.exe` exists.
-3. Create a launcher directory containing upstream `victory.exe`, `patch.txt`, `skip.txt`, plus empty
-   `cache/`, `data/` and `logs/` directories. Verify the `victory.exe` SHA-256 (Hardware table).
-4. Export the best environment: adapt and source `tools/best-env.sh` (fix `OLDWOLF_DIR` and the
-   Windows-side prefix path in `W()`), including `WINENTSYNC=1 WINEESYNC=0 WINEFSYNC=0`,
-   `VICTORY_PATCH="$(cat patch.txt)"`, and `VICTORY_LOG_FILE` pointing at a fresh log.
-5. Launch via a generated `.bat` (name it e.g. `run-next.bat`, regenerate it when the log number changes) that runs:
-
-   ```
-   victory.exe run --console series-s "C:\...\game_scarlett_master.exe" --execute > "logs\run-N.log" 2>&1
-   ```
-
-   executed with `umu-run`. **Always use a fresh numeric log per run - never overwrite a baseline log.**
-   Note: we bypass the OldWolf.exe GUI launcher (Windows/.NET) and run `victory.exe` directly under Proton.
-6. Expect the first 10-20 minutes to be slow (~3 fps) while shader/pipeline caches populate. That is normal;
-   judge performance only on post-burst samples (see Methodology).
-7. Verify success in your log: 36 `patch 0x...` lines, a `same-card Frame Generation active` line,
-   `first block with sound` lines (audio flowing), and cache `hits=` climbing. Then compare runs:
-
-   ```bash
-   python3 tools/compare-logs.py <baseline.log> <your-new.log>
-   ```
-
-   Hashes and verbatim proof excerpts from the reference log: `PROOF.md`.
 
 ## Headline numbers (best config, run-56)
 
