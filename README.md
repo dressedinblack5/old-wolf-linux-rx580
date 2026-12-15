@@ -1,8 +1,13 @@
 # victory-rx580-results
 
-Linux results for [bymsec/victory-rx580](https://github.com/bymsec/victory-rx580) (Old Wolf v0.3.5)
-on an RX 580 8 GB: matched-bucket benchmarks, a CPU-bottleneck audit, and roughly 35 rejected
-one-variable levers (runs 56-95). Text and one Python tool only - no game files, no binaries.
+**GTA VI actually plays on Linux on an RX 580.** This repo is the evidence: the Xbox Series S
+version of GTA VI, running through Old Wolf ([bymsec/victory-rx580](https://github.com/bymsec/victory-rx580) v0.3.5) under
+Heroic + GE-Proton on CachyOS, played on an RX 580 8 GB + Ryzen 5 4600G with only 16 GB RAM -
+16.3 fps base (matched bucket) and ~32 presented fps with same-card frame generation at
+1280x720 output, title 2/3 scale. It contains the matched-bucket benchmarks behind that claim,
+a CPU-bottleneck audit, and roughly 35 rejected one-variable levers (runs 56-95) so others can
+reproduce the playable setup without repeating the detours. Text and one Python tool only -
+no game files, no binaries.
 
 Upstream: https://github.com/bymsec/victory-rx580
 
