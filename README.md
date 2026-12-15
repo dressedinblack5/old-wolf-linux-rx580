@@ -1,15 +1,21 @@
-# victory-rx580-results
+# Old Wolf on Linux — RX 580 results
 
-**GTA VI actually plays on Linux on an RX 580.** This repo is the evidence: the Xbox Series S
-version of GTA VI, running through Old Wolf ([bymsec/victory-rx580](https://github.com/bymsec/victory-rx580) v0.3.5) under
-Heroic + GE-Proton on CachyOS, played on an RX 580 8 GB + Ryzen 5 4600G with only 16 GB RAM -
-16.3 fps base (matched bucket) and ~32 presented fps with same-card frame generation at
-1280x720 output, title 2/3 scale. It contains the matched-bucket benchmarks behind that claim,
-a CPU-bottleneck audit, and roughly 35 rejected one-variable levers (runs 56-95) so others can
-reproduce the playable setup without repeating the detours. Text and one Python tool only -
-no game files, no binaries.
+Linux results for Old Wolf ([bymsec/victory-rx580](https://github.com/bymsec/victory-rx580)): GTA VI running on an RX 580 under Heroic/GE-Proton — benchmarks, best config, proof, rejected levers.
+
+**GTA VI actually plays on Linux on an RX 580.** The Xbox Series S version of GTA VI, running through Old Wolf v0.3.5 under Heroic + GE-Proton on CachyOS, on an RX 580 8 GB + Ryzen 5 4600G with only 16 GB RAM — 16.3 fps base (matched bucket) and ~32 presented fps with same-card frame generation at 1280x720 output, title 2/3 scale. This repository contains the benchmarks behind that result, a CPU-bottleneck audit, and roughly 35 rejected one-variable levers (runs 56-95) so others can reproduce the setup without repeating the detours. Text, one Python tool and one shell env file only — no game files, no binaries.
 
 Upstream: https://github.com/bymsec/victory-rx580
+
+## Contents
+
+- [Hardware and stack](#hardware-and-stack)
+- [Dependencies](#dependencies)
+- [Setup](#setup-reproduce-the-playable-linux-setup)
+- [Headline numbers](#headline-numbers-best-config-run-56)
+- [Best config](#best-config)
+- [Methodology](#methodology)
+- [Bottleneck in one paragraph](#bottleneck-in-one-paragraph)
+- [Files](#files)
 
 ## Hardware and stack
 
@@ -50,7 +56,7 @@ Everything needed to reproduce the playable Linux setup. None of it is provided 
 4. Export the best environment: adapt and source `tools/best-env.sh` (fix `OLDWOLF_DIR` and the
    Windows-side prefix path in `W()`), including `WINENTSYNC=1 WINEESYNC=0 WINEFSYNC=0`,
    `VICTORY_PATCH="$(cat patch.txt)"`, and `VICTORY_LOG_FILE` pointing at a fresh log.
-5. Launch via a sacrificial `.bat` (name it e.g. `run-next.bat`, regenerate it as needed) that runs:
+5. Launch via a generated `.bat` (name it e.g. `run-next.bat`, regenerate it when the log number changes) that runs:
 
    ```
    victory.exe run --console series-s "C:\...\game_scarlett_master.exe" --execute > "logs\run-N.log" 2>&1
@@ -90,7 +96,7 @@ Matched bucket = samples with 1500-2500 draws/frame, medians. See Methodology.
 
 Post-burst (`t>=2min`, beyond shader-cache population): 16.5 fps, 60.5 ms frame, prep 41.0, copies 17.1.
 
-Honesty box: same-config reruns vary with scene - run-65 matched 14.3 fps, run-78 post-burst 14.6 fps.
+Variance note: same-config reruns vary with scene - run-65 matched 14.3 fps, run-78 post-burst 14.6 fps.
 Treat +-1-2 fps as noise. Early samples (<2 min) are cache-burst poisoned and were excluded from
 decisions. Base fps and presented (FG) fps are always reported separately: same-card FG adds
 presented frames at ~1.4 ms GPU each but does not improve base fps, prep, or input latency.
