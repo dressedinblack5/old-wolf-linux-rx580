@@ -1,9 +1,11 @@
 # Results: one-variable A/Bs against best config (run-56)
 
-Baseline for every row is the run-56 best config (see README). Numbers are matched-bucket
-(1500-2500 draws) medians unless marked post-burst (`t>=2min`). "Rejected" = did not beat
-run-56 and was not synced to persistent config. Source-built patches were staged separately,
-tested, and fully reverted when rejected; the proven prebuilt binary was never overwritten.
+Baselines differ by era (see README Methodology): runs 57-95 against the run-56 best
+config (matched-bucket medians, `tools/compare-logs.py`); runs 104+ against their
+contemporary best (parse2: 60 s warmup excluded, all-world medians with draws
+covariate). "Rejected" = did not beat its era baseline and was not synced.
+Source-built patches were staged separately, tested, and fully reverted when
+rejected; the proven prebuilt binary was never overwritten.
 
 ## Baseline and drift
 
@@ -56,6 +58,55 @@ tested, and fully reverted when rejected; the proven prebuilt binary was never o
 | 92 | `VICTORY_PLACED_UAV_MIRROR=1` (placed-texture fallback to `texture_at` for unordered placed textures) | rejected | gate proven in environ but not-mirrored warnings unchanged: 15 lines, counter max 16384, every logged address `0x0`; fps 14.1, flips 6.75/world. Address fallback cannot fix address-0 views - needs owner-resource lookup |
 | 94 | `VICTORY_VIEW_KEEP_FRAMES=256` (retain ListViews longer, default 64) | rejected | post-burst fps 14.9 vs 16.5, heap 7.2 vs 3.7, flips 10.0/world vs 2.54 |
 
+## Later batches (runs 104-147, bench v2 era)
+
+Parse2 numbers (60 s warmup excluded): fps_all = all-world median (draws>=1000),
+draws = median draws, flips/w = flips per world sample, p95 = present-p95 median.
+Short runs (bucket n<10) are screens, not measurements; gate lines and structural
+cost carried several verdicts. Winners synced to persistent config are marked KEPT.
+
+| Run | Change vs contemporary best | Verdict | Key numbers (fps_all / draws / flips-w / p95) |
+|---|---|---|---|
+| 104 | best 720p baseline (ambient .15 era) | baseline | 15.8 / 1900 / 6.06 / 95.8 |
+| 105 | control | baseline | 14.4 / 2041 / 3.65 / 98.5 |
+| 106 | `VICTORY_UI_PLANE=1` | rejected | 14.2 / 2198 / 1.96 / 103.3; gate verified (scene 720p, interface 3840), fps -0.7 vs 105 |
+| 107 | `VICTORY_AMBIENT_FLOOR=0.30` | **KEPT** | 14.3 / 2102 / 3.55 / 102.8; bucket 14.3 = control, zero structural cost |
+| 108 | `VICTORY_IGPU_FG_FLOW=0` | rejected | 14.3 / 2127 / 4.68 / 97.8; FG cost 2.3 vs 1.4 ms, pacing worst worse |
+| 111 | `VICTORY_ANISO=8` | **KEPT** | 10.6 / 3238 / 0.84 / 146.4; gate `aniso=8` proven, small-n heavy scene |
+| 112 | `VICTORY_AMBIENT_AIR=1.5` | rejected | 11.7 / 2943 / 1.52 / 142.2; inconclusive (heavy scene) |
+| 113 | sprays un-skip (variant skip file, 12 hashes) | rejected | 11.1 / 2931 / 1.40 / 134.1; stable, no clean pass |
+| 118 | budgets `EARLY=12`/`BAKE=1500` | rejected | 10.9 / 3469 / 3.17 / 133.4; present tails worse than 100/8000 |
+| 119 | `VICTORY_TABLE_CONTENT_DEDUP=1` | **KEPT** | 11.0 / 2724 / 1.22 / 137.6; dedup hit rate 53.8% (647,904/1,204,822), no crash |
+| 126 | staged fixlast binary (local fixes) validation | kept (staged) | 13.1 / 2477 / 1.12 / 123.6; health 36, exceptions 0 |
+| 127 | fresh control (ANISO8+dedup era) | baseline | 12.8 / 2914 / 2.11 / 126.0 |
+| 128 | `VICTORY_TEXTURE_MAX=192` | rejected | 13.2 / 1373 / 2.79 / 115.8; detail trade, confounded |
+| 129 | `VICTORY_ANISO=16` | **KEPT** | 12.8 / 2512 / 2.58 / 118.2; gate `aniso=16` proven |
+| 137 | bench control pair A (frozen best) | baseline | 13.8 / 2843 / 0.33 / 108.8; bucket 15.2 CI 14.1-16.6 |
+| 140 | bench control pair B (frozen best) | baseline | 16.9 / 1499 / 0.67 / 94.8; bucket 16.4 CI 15.1-16.9 |
+| 142 | `VICTORY_CARD_BUFFERS_MIN_KB=64` | rejected | 11.8 / 3425 / 1.24 / 128.6; gate min_kb=64 proven, heavy scene |
+| 143 | `VICTORY_MESH_MULTI_EI=1` | rejected | 12.0 / 3477 / 2.00 / 128.2; stats 1.00 draws/EI (no coalescing) |
+| 145 | `VICTORY_LAND_THREADS=2` | rejected | 9.7 / 3466 / 3.29 / 146.3; prep/thin ratio identical to control |
+| 146 | `VICTORY_THIN_THREADS=4` | rejected | 13.4 / 2250 / 4.00 / 118.8; thin burn 201.9 ms (contention) |
+| 147 | `VICTORY_JOIN_PARTS=32` | rejected | 13.4 / 2977 / 1.00 / 119.8; joins ~2/frame, cap non-binding; meta invalid (mem 461 MB) |
+
+Infra notes (local source fixes, staged binaries; proven prebuilt untouched):
+
+- Output larger than the screen (3840x2160/2560x1440) trapped at startup; fixes:
+  keep requested window size, unconditional back-buffer pool-check bypass, and
+  clamp patched output to the screen work area (warns in log).
+- `VICTORY_LOG_FILE` was silently ignored (tracing wrote stderr only, hence the
+  secondary console window under Heroic); local fix writes tracing to the file
+  when the env is set (staged `fixlog/` binary; Heroic points there).
+- Frame recorder (`VICTORY_RECORD`) crashes VKD3D-Proton command lists at first
+  submit after activation (list vtable shims; isolated by no-list-hooks split
+  experiment). Local guard refuses recording under Wine instead of crashing;
+  capture/replay bench remains unavailable on this stack.
+- Thin-translation profile (diag build, PREP_PARTS): tables 77.6 ms median
+  (listedHit 22.8 + listedMiss 19.4 lookup, hash 9.9, direct 5.8, cbv 4.6,
+  alloc 3.4); fresh churn 4,863 hits / 5,885 misses at 58,501 slots/frame.
+  Last-hit shortcut in `make_listed_fast` measured -0.7 ms listedHit (marginal,
+  kept in staged binary).
+
 ## Quality-tune test (skip-file `@tune`)
 
 | Run | Change | Verdict | Key numbers |
@@ -70,7 +121,8 @@ tested, and fully reverted when rejected; the proven prebuilt binary was never o
 - `VICTORY_CARD_ALL=1`, `VICTORY_CARD_BUFFERS_OVER_LINE=1` - double-free/realloc crash.
 - `VICTORY_GUARD_LATER=1` - black screen.
 - `VICTORY_PORT_DESCRIPTORS=1` - dark world, fallback writer reported.
-- `VICTORY_FRAME_VIEW_CACHE` / `TABLE_CONTENT_DEDUP` / `VIEWS_FAST_KEY` standalone env trio crashed in early testing - note some view features are already ON in the current build via fps-wave; do not toggle blindly.
+- `VICTORY_PORT_CONSTANTS=1` (+`VICTORY_SECTION_MB=16`) - dark picture (user-observed, run-114); in-place constants break lighting on this stack.
+- `VICTORY_FRAME_VIEW_CACHE` / `TABLE_CONTENT_DEDUP` / `VIEWS_FAST_KEY` standalone env trio crashed in early testing - note some view features are already ON in the current build via fps-wave; do not toggle blindly. (TableContentDedup later passed gated testing, run-119 at 53.8% hit rate, and is synced; the others remain caution.)
 - Kind-7 FidelityFX upscaler at 720p output: slower/crash-prone on RX 580 in this stack; title kind-6 2/3 stays best.
 
 ## Micro-stutter / texture audit (run-56 unless noted)

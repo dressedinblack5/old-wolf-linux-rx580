@@ -23,9 +23,10 @@ Companion documents: [RESULTS.md](RESULTS.md) (full A/B table) and [PROOF.md](PR
   base rate, CPU preparation time, or input latency.
 - **Bottleneck:** CPU-side command translation and submission, not GPU execution
   (GPU time ≈ 0.1 ms/frame; see CPU bottleneck breakdown).
-- **Alternatives tested:** 35 one-variable alternatives (runs 57-95) were measured
-  against the reference configuration. None improved it; all are documented with
-  numbers in RESULTS.md.
+- **Alternatives tested:** ~35 one-variable alternatives (runs 57-95) plus later
+  batches (runs 104-147) were measured against reference configurations. Only
+  fps-neutral quality/sync features were adopted (ambient floor 0.30, ANISO=16,
+  table content dedup); all are documented with numbers in RESULTS.md.
 
 ## Test environment
 
@@ -59,6 +60,9 @@ Reference configuration (full export list: `tools/best-env.sh`):
 | `VICTORY_SKIP_MOVIES` | `1` | Presentation movies skipped |
 | `VICTORY_PANEL` | `0` | On-screen panel disabled |
 | `VICTORY_XMA_PRIORITY` / `VICTORY_XMA_REFILL` | `1` / `1` | Audio on, prioritised |
+| `VICTORY_AMBIENT_FLOOR` | `0.30` | Ambient light floor (shadow readability) |
+| `VICTORY_ANISO` | `16` | Minimum anisotropy for material samplers |
+| `VICTORY_TABLE_CONTENT_DEDUP` | `1` | Content-addressed descriptor-table reuse |
 
 No `VICTORY_RENDER_SCALE` is set (1.0 and 0.85 were both measured worse; see RESULTS.md).
 
@@ -85,6 +89,23 @@ No `VICTORY_RENDER_SCALE` is set (1.0 and 0.85 were both measured worse; see RES
    (`compare-logs.py baseline.log candidate.log`): matched-bucket medians plus FG
    pacing, present-time percentiles, submit work, translation calls, mesh/indirect
    counts, texture flips, cache state, and fps-wave flags.
+7. **Bench v2 protocol (runs 104+).** Frozen save snapshot restored per run;
+   polling stops at >=30 post-warmup world samples (60 s warmup excluded)
+   and >=180 s elapsed; a short scripted input route runs once the world is
+   live; each run archives a metadata sidecar (binary SHA-256, env diff,
+   source git rev/diff hash, memory minimum). Runs with MemAvailable
+   minimum <=512 MB or non-ok exit status are invalid.
+8. **Decision rules.** Primary metric is the warmup-excluded matched-bucket
+   FPS median (parse2) with its bootstrap CI; all-world FPS is secondary
+   (scene-draws covariate reported alongside). A lever is kept only if its
+   delta exceeds max(0.5 fps, 2x control-pair sigma ~ 1.7 fps bucket), flips
+   per world do not worsen, gate lines/environ verify activation, and — for
+   quality levers — the change is visually confirmed. Winners get a
+   confirmatory interleaved pair before syncing where practical.
+9. **V2 baseline pair (frozen best, runs 137/140).** Bucket FPS 15.2
+   (CI 14.1-16.6, n=8) and 16.4 (CI 15.1-16.9, n=11) — overlapping, sigma
+   ~0.85 fps; all-world medians differ more (13.8 vs 16.9) because routed
+   scenes differ (median draws 2,843 vs 1,499).
 
 ## Results
 
@@ -156,10 +177,13 @@ those pipelines. Full audit detail is in RESULTS.md.
 
 ## Companion documents
 
-- [RESULTS.md](RESULTS.md) — every A/B run (57-95): change, verdict, key numbers;
-  plus the never-retry list (crashes/black-screen configurations).
+- [RESULTS.md](RESULTS.md) — every A/B run (57-147): change, verdict, key numbers;
+  plus the never-retry list (crashes/black-screen configurations), recorder
+  and output-clamp infra notes.
 - [PROOF.md](PROOF.md) — SHA-256 hashes and verbatim run-56 log excerpts.
 - `tools/compare-logs.py` — matched-bucket log comparison used for all tables above.
+- `tools/parse2.py` — bench-v2 parser (60 s warmup exclusion, IQR/bootstrap CI,
+  all-world medians) used for runs 104+.
 - `tools/best-env.sh` — reference-configuration environment exports (paths are
   placeholders to adapt).
 
